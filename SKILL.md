@@ -17,13 +17,19 @@ triggers:
 ## 🛠️ 核心执行闭环（严格按四步执行）
 
 ### 第一步：环境初始化与目录构建
-立即创建以下工作目录：
-- `./translated_paper/` (输出最终成果)
-- `./translated_paper/images/` (存放提取出的高清图片)
+每篇论文使用一个独立子目录（如 `./translated_paper/<论文名>/`），立即创建以下结构：
+- `./translated_paper/<论文名>/` (最终成果物输出目录)
+- `./translated_paper/<论文名>/images/` (存放提取出的高清图片，供 README 引用)
+- `./translated_paper/<论文名>/extraction/` (存放所有中间提取产物)
 - 同时检查并静默安装：`pip install pymupdf pdfplumber pandas`
 
+**⚠️ 目录整洁铁律（成果物与中间产物必须分离）**：
+- 顶层（`<论文名>/`）只保留三样东西：最终交付的 `README_ZH.md`、原始 PDF、以及它引用的 `images/` 目录。
+- **所有中间产物一律放入 `extraction/` 子目录，或直接删除**。中间产物包括：提取脚本（`super_extract.py`、`extract_tables.py`）、逐页原文（`page_*.txt`）、`page_texts.json`、`manifest.json`、`renders/` 整页渲染图、`tables/` 表格 CSV。
+- **禁止**将 `page_*.txt`、`page_texts.json`、提取脚本、渲染图、JSON 等中间文件与 `README_ZH.md` 平级混放在同一目录——用户会把这种杂乱的中间产物误认为成果物。
+
 ### 第二步：编写健壮的多模态提取脚本（核心突破）
-你必须在本地编写并运行一个高度健壮的 `super_extract.py`。该脚本需同时满足以下两个硬性指标：
+在 `<论文名>/extraction/` 下编写并运行一个高度健壮的 `super_extract.py`。脚本及其所有输出（`page_*.txt`、`page_texts.json`、`manifest.json`、`renders/`、`tables/` 等）都留在 `extraction/` 内，不得写入顶层目录。该脚本需同时满足以下两个硬性指标：
 
 1. **表格（Tables & Data Sheets）硬核提取**：
    - 严禁使用纯文本正则去匹配表格！必须使用 `pdfplumber.open(pdf_path)` 的 `.extract_tables()` 或 `.find_tables()` 方法。
@@ -43,13 +49,13 @@ triggers:
    - **表格回填**：在翻译后的中文表注**正上方**，将提取出的 `table_X.csv` 数据完整转换为 **Markdown 格式的直观表格（`| Header | Header |`）**，并翻译其中的表头和文本单元格（纯数字和统计学符号如 $p < 0.05$ 保持不动）。
 
 ### 第四步：组装最终的完整 Markdown 文档
-将翻译后的正文、回填的图片、转换后的 Markdown 表格、以及翻译后的图注表注，按照原论文的逻辑顺序（Abstract -> Introduction -> ... -> References），串联写入到 `./translated_paper/README_ZH.md` 中。
+将翻译后的正文、回填的图片、转换后的 Markdown 表格、以及翻译后的图注表注，按照原论文的逻辑顺序（Abstract -> Introduction -> ... -> References），串联写入到 `./translated_paper/<论文名>/README_ZH.md`（顶层目录）。**不要在顶层目录留下任何中间提取文件**——组装完成后，顶层只应有 `README_ZH.md`、原始 PDF、`images/`（以及存放脚本与原始提取物的 `extraction/`）。
 
 ---
 
 ## 📐 最终生成的 Markdown 成果物标准样板
 
-生成的 `./translated_paper/README_ZH.md` 必须严格呈现为以下闭环格式：
+生成的 `./translated_paper/<论文名>/README_ZH.md` 必须严格呈现为以下闭环格式：
 
 ```markdown
 # [中文论文标题]
@@ -74,3 +80,26 @@ triggers:
 | 传统方法 (Baseline) | 78.5 | 81.2 | **12.0** |
 | **本文方法 (Ours)** | **94.2** | **93.5** | 15.4 |
 > 注：加粗字体表示当前指标达到最优，$p < 0.01$。
+
+---
+
+## 📁 最终目录结构样例（成果物必须整洁）
+
+组装完成后，`translated_paper/<论文名>/` 应严格呈现如下结构。**顶层只有成果物；一切中间产物都在 `extraction/` 内。**
+
+```
+translated_paper/<论文名>/
+├── README_ZH.md          ← 最终成果物（图文表并茂的中文翻译）
+├── <论文名>.pdf          ← 原始 PDF
+├── images/               ← 高清图片（README 通过 ./images/fig_X.png 引用）
+│   ├── fig_1.png
+│   └── fig_2.png ...
+└── extraction/           ← 所有中间产物（禁止放到顶层）
+    ├── super_extract.py
+    ├── extract_tables.py
+    ├── page_1.txt ... page_N.txt   ← 逐页原文
+    ├── page_texts.json
+    ├── manifest.json
+    ├── renders/          ← 整页渲染图
+    └── tables/           ← 表格 CSV
+```
